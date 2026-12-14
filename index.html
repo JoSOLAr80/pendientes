@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#13242e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pendientes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Pendientes</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f6ef,#0d1c24);--card:light-dark(#fff,#132a35);--ink:light-dark(#13242e,#e8f1f3);--mut:light-dark(#5a6b73,#9fb4bc);
+--line:light-dark(#dcdfd2,#22414d);--acc:#d6127e;
+--s-pendiente:light-dark(#6b7a82,#9fb4bc);--s-proceso:light-dark(#1f6fd1,#6aa8ff);--s-confirmar:light-dark(#b25d00,#f0a050);--s-hecho:light-dark(#1d8a4a,#5fd08f)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:calc(90px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+header{padding:calc(14px + env(safe-area-inset-top)) 16px 8px;display:flex;gap:10px;align-items:center}
+h1{font-size:26px;margin:0;flex:1;font-weight:800}
+.ib{font:inherit;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;font-size:18px}
+#q{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.search{padding:0 16px 8px}
+nav.tabs{position:sticky;top:0;z-index:3;background:var(--bg);display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+nav.tabs button{font:inherit;font-size:13px;font-weight:700;border:0;border-radius:10px;padding:8px 4px;background:transparent;color:var(--mut);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px}
+nav.tabs button b{font-size:20px;color:var(--c)}
+nav.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:inset 0 -3px 0 var(--c)}
+.board{padding:8px 12px}
+.col{display:none}
+.col.on{display:block}
+.col>h2{display:none}
+.grp{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:18px 4px 6px}
+.card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:12px;padding:12px 12px 10px;margin:0 0 8px;cursor:pointer}
+.card .tt{font-weight:700}
+.card .nt{font-size:14px;color:var(--mut);margin-top:2px;white-space:pre-wrap}
+.card .paso{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);padding:2px 8px;border-radius:999px}
+.card .act{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.card .act button{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:6px 10px;min-height:36px;cursor:pointer}
+.card .act .nx{border-color:var(--cn);color:var(--cn)}
+.empty{color:var(--mut);text-align:center;padding:40px 10px}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:32px;box-shadow:0 6px 18px #0004;cursor:pointer;z-index:4}
+[data-s=pendiente]{--c:var(--s-pendiente)}[data-s=proceso]{--c:var(--s-proceso)}[data-s=confirmar]{--c:var(--s-confirmar)}[data-s=hecho]{--c:var(--s-hecho)}
+[data-n=pendiente]{--cn:var(--s-pendiente)}[data-n=proceso]{--cn:var(--s-proceso)}[data-n=confirmar]{--cn:var(--s-confirmar)}[data-n=hecho]{--cn:var(--s-hecho)}
+.col[data-s=hecho] .card .tt{text-decoration:line-through;color:var(--mut)}
+dialog{border:0;padding:0;width:100%;max-width:560px;background:var(--card);color:var(--ink);border-radius:18px 18px 0 0;margin:auto auto 0;max-height:92dvh}
+dialog::backdrop{background:#0008}
+dialog form{padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:12px}
+dialog h3{margin:0;font-size:20px}
+dialog label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mut)}
+dialog input,dialog textarea{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+dialog textarea{min-height:70px;resize:vertical}
+.seg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.seg button{font:inherit;font-weight:700;font-size:14px;padding:10px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;min-height:44px}
+.seg button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+.row{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.row button{font:inherit;font-weight:700;padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;min-height:44px}
+.row .pri{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}
+.row .del{color:#c0392b;border-color:#c0392b55}
+.hist{font-size:13px;color:var(--mut);margin:0;padding-left:18px}
+.menu button{width:100%;text-align:left}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media(min-width:900px){
+ nav.tabs{display:none}
+ .board{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start;max-width:1400px;margin:0 auto}
+ .col{display:block;background:color-mix(in srgb,var(--c) 6%,transparent);border-radius:14px;padding:8px}
+ .col>h2{display:flex;justify-content:space-between;margin:4px 6px 0;font-size:16px;color:var(--c)}
+ header,.search{max-width:1400px;margin:0 auto}
+}
+</style>
+</head>
+<body>
+<header><h1>Pendientes</h1><button class="ib" id="mbtn" aria-label="Menú">⋯</button></header>
+<div class="search"><input id="q" type="search" placeholder="Buscar…" aria-label="Buscar"></div>
+<nav class="tabs" role="tablist" id="tabs"></nav>
+<main class="board" id="board"></main>
+<button class="fab" id="add" aria-label="Nuevo pendiente">+</button>
+
+<dialog id="dlg"><form method="dialog" id="frm">
+<h3 id="dt">Pendiente</h3>
+<label>Qué hay que hacer<input id="f-t" required autocomplete="off"></label>
+<label>Cliente / grupo<input id="f-g" list="grupos" autocomplete="off"></label>
+<datalist id="grupos"></datalist>
+<label>Notas<textarea id="f-n"></textarea></label>
+<label>¿En qué paso va?<input id="f-p" placeholder="Ej. Correo enviado, esperando respuesta" autocomplete="off"></label>
+<div><div style="font-size:13px;font-weight:700;color:var(--mut);margin-bottom:4px">Estado</div><div class="seg" id="seg"></div></div>
+<ul class="hist" id="hist"></ul>
+<div class="row"><button type="button" class="del" id="del">Borrar</button><button type="button" id="cancel">Cancelar</button><button class="pri" id="save">Guardar</button></div>
+</form></dialog>
+
+<dialog id="menu"><form method="dialog" class="menu" style="gap:8px">
+<h3>Opciones</h3>
+<div class="row"><button type="button" id="exp">Exportar respaldo (.json)</button></div>
+<div class="row"><button type="button" id="imp">Importar respaldo (.json)</button></div>
+<div class="row"><button type="button" id="clr">Borrar todos los completados</button></div>
+<input type="file" id="file" accept="application/json,.json" hidden>
+<p style="font-size:13px;color:var(--mut);margin:0">Tus pendientes se guardan en este teléfono. Exporta un respaldo de vez en cuando.</p>
+<div class="row"><button class="pri">Cerrar</button></div>
+</form></dialog>
+
+<script src="semilla.js" onerror="window.SEMILLA=null"></script>
+<script>
+const S=[["pendiente","Pendiente"],["proceso","En proceso"],["confirmar","Por confirmar"],["hecho","Completado"]];
+const NAME=Object.fromEntries(S);
+const NEXT={pendiente:"proceso",proceso:"confirmar",confirmar:"hecho"};
+const K="pendientes-app-v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let items=[],tab=location.hash.slice(1)||"pendiente",editing=null,draftState="pendiente";
+if(!NAME[tab])tab="pendiente";
+
+function load(){
+ try{const v=JSON.parse(localStorage.getItem(K));if(Array.isArray(v)){items=v;return}}catch(e){}
+ items=(window.SEMILLA||[]).map(x=>({...x}));save();
+}
+function save(){try{localStorage.setItem(K,JSON.stringify(items))}catch(e){alert("No se pudo guardar")}}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function setState(it,s){if(it.estado===s)return;it.estado=s;it.actualizado=Date.now();(it.historial||=[]).push({estado:s,at:Date.now()})}
+const fmt=t=>new Date(t).toLocaleString("es-MX",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+
+function render(){
+ const q=$("q").value.trim().toLowerCase();
+ const vis=items.filter(i=>!q||[i.titulo,i.nota,i.grupo,i.paso].join(" ").toLowerCase().includes(q));
+ $("tabs").innerHTML=S.map(([k,n])=>`<button role="tab" data-s="${k}" data-tab="${k}" aria-selected="${k===tab}"><b>${vis.filter(i=>i.estado===k).length}</b>${n}</button>`).join("");
+ $("board").innerHTML=S.map(([k,n])=>{
+  const list=vis.filter(i=>i.estado===k);
+  const groups=[...new Set(list.map(i=>i.grupo||""))];
+  const body=list.length?groups.map(g=>`${g?`<div class="grp">${esc(g)}</div>`:`<div class="grp">Sin grupo</div>`}${list.filter(i=>(i.grupo||"")===g).map(card).join("")}`).join(""):`<div class="empty">Nada aquí</div>`;
+  return `<section class="col ${k===tab?"on":""}" data-s="${k}"><h2>${n}<span>${list.length}</span></h2>${body}</section>`}).join("");
+ $("grupos").innerHTML=[...new Set(items.map(i=>i.grupo).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join("");
+}
+function card(i){
+ const n=NEXT[i.estado];
+ return `<article class="card" data-s="${i.estado}" data-id="${i.id}"><div class="tt">${esc(i.titulo)}</div>${i.nota?`<div class="nt">${esc(i.nota)}</div>`:""}${i.paso?`<span class="paso">${esc(i.paso)}</span>`:""}
+ <div class="act">${n?`<button class="nx" data-n="${n}" data-move="${n}">→ ${NAME[n]}</button>`:`<button data-move="pendiente">Reabrir</button>`}</div></article>`;
+}
+
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;tab=b.dataset.tab;history.replaceState(null,"","#"+tab);render();scrollTo({top:0})});
+$("board").addEventListener("click",e=>{
+ const c=e.target.closest(".card");if(!c)return;const it=items.find(x=>x.id===c.dataset.id);if(!it)return;
+ const mv=e.target.closest("[data-move]");
+ if(mv){setState(it,mv.dataset.move);save();render();return}
+ openEdit(it);
+});
+$("q").addEventListener("input",render);
+
+function paintSeg(){$("seg").innerHTML=S.map(([k,n])=>`<button type="button" data-s="${k}" data-set="${k}" aria-pressed="${k===draftState}">${n}</button>`).join("")}
+$("seg").addEventListener("click",e=>{const b=e.target.closest("[data-set]");if(b){draftState=b.dataset.set;paintSeg()}});
+function openEdit(it){
+ editing=it||null;
+ $("dt").textContent=it?"Editar pendiente":"Nuevo pendiente";
+ $("f-t").value=it?.titulo||"";$("f-g").value=it?.grupo||"";$("f-n").value=it?.nota||"";$("f-p").value=it?.paso||"";
+ draftState=it?.estado||(tab==="hecho"?"pendiente":tab);paintSeg();
+ $("hist").innerHTML=(it?.historial||[]).slice(-6).reverse().map(h=>`<li>${NAME[h.estado]} · ${fmt(h.at)}</li>`).join("");
+ $("del").hidden=!it;
+ $("dlg").showModal();if(!it)$("f-t").focus();
+}
+$("add").onclick=()=>openEdit(null);
+$("cancel").onclick=()=>$("dlg").close();
+$("frm").addEventListener("submit",e=>{
+ const t=$("f-t").value.trim();if(!t){e.preventDefault();return}
+ let it=editing;
+ if(!it){it={id:uid(),creado:Date.now(),estado:null,historial:[]};items.unshift(it)}
+ it.titulo=t;it.grupo=$("f-g").value.trim();it.nota=$("f-n").value.trim();it.paso=$("f-p").value.trim();
+ setState(it,draftState);it.actualizado=Date.now();
+ save();tab=it.estado;history.replaceState(null,"","#"+tab);render();
+});
+$("del").onclick=()=>{if(editing&&confirm("¿Borrar este pendiente?")){items=items.filter(x=>x!==editing);save();render();$("dlg").close()}};
+
+$("mbtn").onclick=()=>$("menu").showModal();
+$("exp").onclick=()=>{const b=new Blob([JSON.stringify(items,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="pendientes-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v))throw 0;
+ if(confirm(`¿Agregar ${v.length} pendientes? (los que ya existan se actualizan)`)){const m=new Map(items.map(i=>[i.id,i]));v.forEach(x=>{if(x&&x.id&&x.titulo)m.set(x.id,x)});items=[...m.values()];save();render();$("menu").close()}}catch(x){alert("Ese archivo no es un respaldo válido")}e.target.value=""};
+$("clr").onclick=()=>{const n=items.filter(i=>i.estado==="hecho").length;if(n&&confirm(`¿Borrar ${n} completados?`)){items=items.filter(i=>i.estado!=="hecho");save();render()}};
+
+load();render();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
