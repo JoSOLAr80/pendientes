@@ -93,6 +93,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <dialog id="menu"><form method="dialog" class="menu" style="gap:8px">
 <h3>Opciones</h3>
 <div class="row"><button type="button" id="exp">Exportar respaldo (.json)</button></div>
+<div class="row"><button type="button" id="shr" style="background:#25d366;border-color:#25d366;color:#fff;flex:1">Compartir avance por WhatsApp</button></div>
 <div class="row"><button type="button" id="pst">Pegar pendientes de Claude</button></div>
 <div class="row"><button type="button" id="imp">Importar respaldo (.json)</button></div>
 <div class="row"><button type="button" id="clr">Borrar todos los completados</button></div>
@@ -181,6 +182,14 @@ $("exp").onclick=()=>{const b=new Blob([JSON.stringify(items,null,1)],{type:"app
 $("imp").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v))throw 0;
  if(confirm(`¿Agregar ${v.length} pendientes? (los que ya existan se actualizan)`)){const m=new Map(items.map(i=>[i.id,i]));v.forEach(x=>{if(x&&x.id&&x.titulo)m.set(x.id,x)});items=[...m.values()];save();render();$("menu").close()}}catch(x){alert("Ese archivo no es un respaldo válido")}e.target.value=""};
+function resumen(){
+ const g=i=>(i.grupo?i.grupo+": ":"")+i.titulo+(i.paso?" — "+i.paso:"");
+ const by=k=>items.filter(i=>i.estado===k);
+ const sec=(ico,k)=>{const l=by(k);return l.length?`${ico} *${NAME[k]} (${l.length})*\n`+l.map(i=>"• "+g(i)).join("\n"):""};
+ const hoy=new Date().toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long"});
+ return [`*Avance de pendientes* · ${hoy}`,`${by("hecho").length} de ${items.length} completados`,sec("✅","hecho"),sec("🟠","confirmar"),sec("🔵","proceso"),sec("⏳","pendiente")].filter(Boolean).join("\n\n");
+}
+$("shr").onclick=()=>{const t=resumen();try{navigator.clipboard.writeText(t)}catch(e){}location.href="https://wa.me/?text="+encodeURIComponent(t)};
 $("pst").onclick=()=>{$("menu").close();$("ptx").value="";$("pdlg").showModal()};
 $("pcancel").onclick=()=>$("pdlg").close();
 $("pfrm").addEventListener("submit",e=>{
