@@ -93,6 +93,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <dialog id="menu"><form method="dialog" class="menu" style="gap:8px">
 <h3>Opciones</h3>
 <div class="row"><button type="button" id="exp">Exportar respaldo (.json)</button></div>
+<div class="row"><button type="button" id="pst">Pegar pendientes de Claude</button></div>
 <div class="row"><button type="button" id="imp">Importar respaldo (.json)</button></div>
 <div class="row"><button type="button" id="clr">Borrar todos los completados</button></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
@@ -101,6 +102,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 </form></dialog>
 
 <script src="semilla.js" onerror="window.SEMILLA=null"></script>
+<dialog id="pdlg"><form method="dialog" id="pfrm">
+<h3>Pegar pendientes</h3>
+<label>Pega aquí el texto que te dio Claude<textarea id="ptx" style="min-height:180px" placeholder="[{&quot;titulo&quot;: ...}]"></textarea></label>
+<div class="row"><button type="button" id="pcancel">Cancelar</button><button class="pri" id="pok">Agregar</button></div>
+</form></dialog>
+
 <script>
 const S=[["pendiente","Pendiente"],["proceso","En proceso"],["confirmar","Por confirmar"],["hecho","Completado"]];
 const NAME=Object.fromEntries(S);
@@ -174,6 +181,15 @@ $("exp").onclick=()=>{const b=new Blob([JSON.stringify(items,null,1)],{type:"app
 $("imp").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v))throw 0;
  if(confirm(`¿Agregar ${v.length} pendientes? (los que ya existan se actualizan)`)){const m=new Map(items.map(i=>[i.id,i]));v.forEach(x=>{if(x&&x.id&&x.titulo)m.set(x.id,x)});items=[...m.values()];save();render();$("menu").close()}}catch(x){alert("Ese archivo no es un respaldo válido")}e.target.value=""};
+$("pst").onclick=()=>{$("menu").close();$("ptx").value="";$("pdlg").showModal()};
+$("pcancel").onclick=()=>$("pdlg").close();
+$("pfrm").addEventListener("submit",e=>{
+ let v;try{const t=$("ptx").value.trim();v=JSON.parse(t.slice(t.indexOf("["),t.lastIndexOf("]")+1));if(!Array.isArray(v))throw 0}catch(x){e.preventDefault();alert("No reconocí el texto. Copia completo lo que te dio Claude.");return}
+ const now=Date.now();let n=0;
+ v.forEach(x=>{if(!x||!x.titulo)return;const est=NAME[x.estado]?x.estado:"pendiente";
+  items.unshift({id:uid(),titulo:String(x.titulo),grupo:String(x.grupo||""),nota:String(x.nota||""),paso:String(x.paso||""),estado:est,creado:now,actualizado:now,historial:[{estado:est,at:now}]});n++});
+ save();tab="pendiente";history.replaceState(null,"","#"+tab);render();alert(`Agregué ${n} pendientes`);
+});
 $("clr").onclick=()=>{const n=items.filter(i=>i.estado==="hecho").length;if(n&&confirm(`¿Borrar ${n} completados?`)){items=items.filter(i=>i.estado!=="hecho");save();render()}};
 
 load();render();
