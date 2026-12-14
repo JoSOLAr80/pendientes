@@ -202,14 +202,16 @@ $("pfrm").addEventListener("submit",e=>{
 $("clr").onclick=()=>{const n=items.filter(i=>i.estado==="hecho").length;if(n&&confirm(`¿Borrar ${n} completados?`)){items=items.filter(i=>i.estado!=="hecho");save();render()}};
 
 load();
-(function(){const m=location.hash.match(/^#cargar=(.+)$/);if(!m)return;history.replaceState(null,"","#pendiente");tab="pendiente";
- try{const bin=atob(m[1].replace(/-/g,"+").replace(/_/g,"/"));const v=JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0))));
+function aviso(t){const d=document.createElement("div");d.textContent=t;d.setAttribute("role","status");d.style.cssText="position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:9;background:#13242e;color:#fff;padding:14px 16px;border-radius:12px;font-weight:700;box-shadow:0 6px 18px #0006";document.body.appendChild(d);setTimeout(()=>d.remove(),6000)}
+async function cargarDeLink(){const m=location.hash.match(/^#(cargar|c)=(.+)$/);if(!m)return;history.replaceState(null,"","#pendiente");tab="pendiente";
+ try{const bin=atob(m[2].replace(/-/g,"+").replace(/_/g,"/"));let bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+  if(m[1]==="c")bytes=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+  const v=JSON.parse(new TextDecoder().decode(bytes));
   const ya=new Set(items.map(i=>(i.grupo||"")+"|"+i.titulo));const nuevos=v.filter(x=>x&&x.titulo&&!ya.has((x.grupo||"")+"|"+x.titulo));
-  if(!nuevos.length){alert("Estos pendientes ya estaban cargados.");return}
-  if(!confirm(`¿Cargar ${nuevos.length} pendientes nuevos?`))return;
+  if(!nuevos.length){aviso("Estos pendientes ya estaban cargados.");return}
   const now=Date.now();nuevos.reverse().forEach(x=>items.unshift({id:uid(),titulo:String(x.titulo),grupo:String(x.grupo||""),nota:String(x.nota||""),paso:String(x.paso||""),estado:"pendiente",creado:now,actualizado:now,historial:[{estado:"pendiente",at:now}]}));
-  save();alert(`Listo: cargué ${nuevos.length} pendientes.`)}catch(e){alert("El link de carga está incompleto.")}})();
-render();
+  save();render();aviso(`Listo: cargué ${nuevos.length} pendientes.`)}catch(e){aviso("El link de carga llegó incompleto. Pídele a Claude uno nuevo.")}}
+render();cargarDeLink();addEventListener("hashchange",cargarDeLink);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
