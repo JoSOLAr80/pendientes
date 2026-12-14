@@ -201,7 +201,15 @@ $("pfrm").addEventListener("submit",e=>{
 });
 $("clr").onclick=()=>{const n=items.filter(i=>i.estado==="hecho").length;if(n&&confirm(`¿Borrar ${n} completados?`)){items=items.filter(i=>i.estado!=="hecho");save();render()}};
 
-load();render();
+load();
+(function(){const m=location.hash.match(/^#cargar=(.+)$/);if(!m)return;history.replaceState(null,"","#pendiente");tab="pendiente";
+ try{const bin=atob(m[1].replace(/-/g,"+").replace(/_/g,"/"));const v=JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0))));
+  const ya=new Set(items.map(i=>(i.grupo||"")+"|"+i.titulo));const nuevos=v.filter(x=>x&&x.titulo&&!ya.has((x.grupo||"")+"|"+x.titulo));
+  if(!nuevos.length){alert("Estos pendientes ya estaban cargados.");return}
+  if(!confirm(`¿Cargar ${nuevos.length} pendientes nuevos?`))return;
+  const now=Date.now();nuevos.reverse().forEach(x=>items.unshift({id:uid(),titulo:String(x.titulo),grupo:String(x.grupo||""),nota:String(x.nota||""),paso:String(x.paso||""),estado:"pendiente",creado:now,actualizado:now,historial:[{estado:"pendiente",at:now}]}));
+  save();alert(`Listo: cargué ${nuevos.length} pendientes.`)}catch(e){alert("El link de carga está incompleto.")}})();
+render();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
