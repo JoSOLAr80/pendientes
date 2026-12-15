@@ -17,6 +17,7 @@
 --line:light-dark(#dcdfd2,#22414d);--acc:#d6127e;
 --s-pendiente:light-dark(#6b7a82,#9fb4bc);--s-proceso:light-dark(#1f6fd1,#6aa8ff);--s-confirmar:light-dark(#b25d00,#f0a050);--s-hecho:light-dark(#1d8a4a,#5fd08f)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:calc(90px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
 header{padding:calc(14px + env(safe-area-inset-top)) 16px 8px;display:flex;gap:10px;align-items:center}
@@ -62,6 +63,19 @@ dialog textarea{min-height:70px;resize:vertical}
 .hist{font-size:13px;color:var(--mut);margin:0;padding-left:18px}
 .menu button{width:100%;text-align:left}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.fab.mic{right:88px;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:26px}
+#estado{font-size:12px;font-weight:700;color:var(--mut);display:flex;align-items:center;gap:5px;white-space:nowrap}
+#estado i{width:9px;height:9px;border-radius:50%;background:var(--mut);display:inline-block}
+#estado.vivo i{background:var(--s-hecho);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-hecho) 25%,transparent)}
+#estado.sube i{background:var(--s-confirmar)}
+.sub{font-size:14px;font-weight:800;margin:6px 0 0}
+.nota{font-size:13px;color:var(--mut);margin:0}
+.prop{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:6px}
+.prop input[type=checkbox]{width:22px;height:22px;margin-top:2px}
+.prop input[type=text]{font-size:15px;padding:6px 8px}
+.prop .det{grid-column:2;font-size:13px;color:var(--mut)}
+.rec{background:#c0392b!important;border-color:#c0392b!important;color:#fff!important}
+.cargando{opacity:.6;pointer-events:none}
 @media(min-width:900px){
  nav.tabs{display:none}
  .board{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start;max-width:1400px;margin:0 auto}
@@ -72,10 +86,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 </style>
 </head>
 <body>
-<header><h1>Pendientes</h1><button class="ib" id="mbtn" aria-label="Menú">⋯</button></header>
+<header><h1>Pendientes</h1><span id="estado" role="status"><i></i><span>En este teléfono</span></span><button class="ib" id="mbtn" aria-label="Menú">⋯</button></header>
 <div class="search"><input id="q" type="search" placeholder="Buscar…" aria-label="Buscar"></div>
 <nav class="tabs" role="tablist" id="tabs"></nav>
 <main class="board" id="board"></main>
+<button class="fab mic" id="mic" aria-label="Audio o texto con Gemini">🎙️</button>
 <button class="fab" id="add" aria-label="Nuevo pendiente">+</button>
 
 <dialog id="dlg"><form method="dialog" id="frm">
@@ -92,14 +107,54 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 
 <dialog id="menu"><form method="dialog" class="menu" style="gap:8px">
 <h3>Opciones</h3>
+<div class="row"><button type="button" id="ajb" style="flex:1">⚙️ Nube en vivo y Gemini</button></div>
 <div class="row"><button type="button" id="exp">Exportar respaldo (.json)</button></div>
 <div class="row"><button type="button" id="shr" style="background:#25d366;border-color:#25d366;color:#fff;flex:1">Compartir avance por WhatsApp</button></div>
 <div class="row"><button type="button" id="pst">Pegar pendientes de Claude</button></div>
 <div class="row"><button type="button" id="imp">Importar respaldo (.json)</button></div>
 <div class="row"><button type="button" id="clr">Borrar todos los completados</button></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
-<p style="font-size:13px;color:var(--mut);margin:0">Tus pendientes se guardan en este teléfono. Exporta un respaldo de vez en cuando.</p>
+<p class="nota" id="mnota">Tus pendientes se guardan en este teléfono. Exporta un respaldo de vez en cuando.</p>
 <div class="row"><button class="pri">Cerrar</button></div>
+</form></dialog>
+
+<dialog id="aj"><form method="dialog" id="ajf">
+<h3>Nube en vivo</h3>
+<div id="nube-off" hidden><p class="nota">La nube todavía no está configurada en esta app.</p></div>
+<div id="nube-in" hidden style="display:grid;gap:10px">
+ <p class="nota">Entra con tu correo para ver y cambiar tus pendientes en vivo desde cualquier teléfono o computadora.</p>
+ <label>Correo<input id="n-c" type="email" autocomplete="username"></label>
+ <label>Contraseña<input id="n-p" type="password" autocomplete="current-password"></label>
+ <div class="row"><button type="button" class="pri" id="n-entrar">Entrar</button><button type="button" id="n-crear">Crear cuenta</button></div>
+ <button type="button" id="n-olv" style="font:inherit;font-size:13px;background:none;border:0;color:var(--mut);text-decoration:underline;cursor:pointer;justify-self:start">Olvidé mi contraseña</button>
+</div>
+<div id="nube-out" hidden style="display:grid;gap:8px">
+ <p class="nota">Conectado como <b id="n-quien"></b>. Los cambios se guardan en la nube al instante.</p>
+ <div class="row"><button type="button" id="n-salir">Cerrar sesión</button></div>
+</div>
+<h3 style="margin-top:8px">Gemini (audios)</h3>
+<label>Clave de API de Gemini<input id="g-k" type="password" autocomplete="off" placeholder="AIza…"></label>
+<p class="nota">Sácala gratis en aistudio.google.com/apikey. Se guarda en tu teléfono<span id="g-nube"> y en tu cuenta de la nube</span>.</p>
+<label>Modelo<input id="g-m" autocomplete="off" placeholder="gemini-flash-latest"></label>
+<div class="row"><button type="button" id="aj-c">Cancelar</button><button type="button" class="pri" id="aj-g">Guardar</button></div>
+</form></dialog>
+
+<dialog id="au"><form method="dialog" id="auf">
+<h3>Audio → pendientes</h3>
+<div id="au-in" style="display:grid;gap:10px">
+ <p class="nota">Graba un audio o elige uno (por ejemplo, uno de WhatsApp guardado en Archivos). Gemini escribe lo que dice y saca los pendientes.</p>
+ <div class="row"><button type="button" id="au-rec" style="flex:1">⏺ Grabar</button><button type="button" id="au-file" style="flex:1">📎 Elegir audio</button></div>
+ <input type="file" id="au-f" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac" hidden>
+ <div id="au-sel" class="nota"></div>
+ <label>…o escribe / pega texto<textarea id="au-t" placeholder="Ej. Ya pagó el pediatra. Mañana mandar factura a Toltec."></textarea></label>
+ <div class="row"><button type="button" id="au-c">Cancelar</button><button type="button" class="pri" id="au-go">Procesar con Gemini</button></div>
+</div>
+<div id="au-out" hidden style="display:grid;gap:8px">
+ <label>Lo que dice<textarea id="au-tr" style="min-height:90px"></textarea></label>
+ <div class="sub" id="au-hn">Pendientes nuevos</div><div id="au-n"></div>
+ <div class="sub" id="au-hc">Cambios a pendientes que ya tienes</div><div id="au-x"></div>
+ <div class="row"><button type="button" id="au-back">Otro audio</button><button type="button" class="pri" id="au-ok">Aplicar</button></div>
+</div>
 </form></dialog>
 
 <script src="semilla.js" onerror="window.SEMILLA=null"></script>
@@ -113,32 +168,41 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 const S=[["pendiente","Pendiente"],["proceso","En proceso"],["confirmar","Por confirmar"],["hecho","Completado"]];
 const NAME=Object.fromEntries(S);
 const NEXT={pendiente:"proceso",proceso:"confirmar",confirmar:"hecho"};
-const K="pendientes-app-v1";
+const K="pendientes-app-v1",KG="pendientes-gemini",KM="pendientes-gemini-modelo",KMIG="pendientes-nube-migrado-";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let items=[],tab=location.hash.slice(1)||"pendiente",editing=null,draftState="pendiente";
+let nube=null; // {uid,correo} cuando hay sesión en la nube
 if(!NAME[tab])tab="pendiente";
 
+/* ---------- Guardado: teléfono y, si hay sesión, nube en vivo ---------- */
 function load(){
  try{const v=JSON.parse(localStorage.getItem(K));if(Array.isArray(v)){items=v;return}}catch(e){}
- items=(window.SEMILLA||[]).map(x=>({...x}));save();
+ items=(window.SEMILLA||[]).map(x=>({...x}));saveLocal();
 }
-function save(){try{localStorage.setItem(K,JSON.stringify(items))}catch(e){alert("No se pudo guardar")}}
+function saveLocal(){try{localStorage.setItem(K,JSON.stringify(items))}catch(e){alert("No se pudo guardar")}}
+const falloNube=e=>{console.error(e);aviso("No se pudo guardar en la nube: "+(e.message||e))};
+function guardar(it){saveLocal();if(nube)Nube.guardar(it).catch(falloNube)}
+function guardarVarios(l){saveLocal();if(nube&&l.length)Nube.guardarVarios(l).catch(falloNube)}
+function quitar(ids){items=items.filter(x=>!ids.includes(x.id));saveLocal();if(nube&&ids.length)Nube.borrarVarios(ids).catch(falloNube)}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function setState(it,s){if(it.estado===s)return;it.estado=s;it.actualizado=Date.now();(it.historial||=[]).push({estado:s,at:Date.now()})}
+function nuevo(x,est){const now=Date.now();est=NAME[est]?est:"pendiente";return{id:uid(),titulo:String(x.titulo),grupo:String(x.grupo||""),nota:String(x.nota||""),paso:String(x.paso||""),estado:est,creado:now,actualizado:now,historial:[{estado:est,at:now}]}}
 const fmt=t=>new Date(t).toLocaleString("es-MX",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 
+/* ---------- Tablero ---------- */
 function render(){
  const q=$("q").value.trim().toLowerCase();
- const vis=items.filter(i=>!q||[i.titulo,i.nota,i.grupo,i.paso].join(" ").toLowerCase().includes(q));
+ const vis=items.filter(i=>!q||[i.titulo,i.nota,i.grupo,i.paso].join(" ").toLowerCase().includes(q)).sort((a,b)=>(b.creado||0)-(a.creado||0));
  $("tabs").innerHTML=S.map(([k,n])=>`<button role="tab" data-s="${k}" data-tab="${k}" aria-selected="${k===tab}"><b>${vis.filter(i=>i.estado===k).length}</b>${n}</button>`).join("");
  $("board").innerHTML=S.map(([k,n])=>{
   const list=vis.filter(i=>i.estado===k);
   const groups=[...new Set(list.map(i=>i.grupo||""))];
   const body=list.length?groups.map(g=>`${g?`<div class="grp">${esc(g)}</div>`:`<div class="grp">Sin grupo</div>`}${list.filter(i=>(i.grupo||"")===g).map(card).join("")}`).join(""):`<div class="empty">Nada aquí</div>`;
   return `<section class="col ${k===tab?"on":""}" data-s="${k}"><h2>${n}<span>${list.length}</span></h2>${body}</section>`}).join("");
- $("grupos").innerHTML=[...new Set(items.map(i=>i.grupo).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join("");
+ $("grupos").innerHTML=grupos().map(g=>`<option value="${esc(g)}">`).join("");
 }
+const grupos=()=>[...new Set(items.map(i=>i.grupo).filter(Boolean))];
 function card(i){
  const n=NEXT[i.estado];
  return `<article class="card" data-s="${i.estado}" data-id="${i.id}"><div class="tt">${esc(i.titulo)}</div>${i.nota?`<div class="nt">${esc(i.nota)}</div>`:""}${i.paso?`<span class="paso">${esc(i.paso)}</span>`:""}
@@ -149,15 +213,16 @@ $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if
 $("board").addEventListener("click",e=>{
  const c=e.target.closest(".card");if(!c)return;const it=items.find(x=>x.id===c.dataset.id);if(!it)return;
  const mv=e.target.closest("[data-move]");
- if(mv){setState(it,mv.dataset.move);save();render();return}
+ if(mv){setState(it,mv.dataset.move);guardar(it);render();return}
  openEdit(it);
 });
 $("q").addEventListener("input",render);
 
+/* ---------- Editar ---------- */
 function paintSeg(){$("seg").innerHTML=S.map(([k,n])=>`<button type="button" data-s="${k}" data-set="${k}" aria-pressed="${k===draftState}">${n}</button>`).join("")}
 $("seg").addEventListener("click",e=>{const b=e.target.closest("[data-set]");if(b){draftState=b.dataset.set;paintSeg()}});
 function openEdit(it){
- editing=it||null;
+ editing=it?.id||null;
  $("dt").textContent=it?"Editar pendiente":"Nuevo pendiente";
  $("f-t").value=it?.titulo||"";$("f-g").value=it?.grupo||"";$("f-n").value=it?.nota||"";$("f-p").value=it?.paso||"";
  draftState=it?.estado||(tab==="hecho"?"pendiente":tab);paintSeg();
@@ -169,19 +234,21 @@ $("add").onclick=()=>openEdit(null);
 $("cancel").onclick=()=>$("dlg").close();
 $("frm").addEventListener("submit",e=>{
  const t=$("f-t").value.trim();if(!t){e.preventDefault();return}
- let it=editing;
- if(!it){it={id:uid(),creado:Date.now(),estado:null,historial:[]};items.unshift(it)}
+ // se busca por id: si la nube actualizó la lista mientras editabas, se edita la versión vigente
+ let it=editing&&items.find(x=>x.id===editing);
+ if(!it){it={id:editing||uid(),creado:Date.now(),estado:null,historial:[]};items.unshift(it)}
  it.titulo=t;it.grupo=$("f-g").value.trim();it.nota=$("f-n").value.trim();it.paso=$("f-p").value.trim();
  setState(it,draftState);it.actualizado=Date.now();
- save();tab=it.estado;history.replaceState(null,"","#"+tab);render();
+ guardar(it);tab=it.estado;history.replaceState(null,"","#"+tab);render();
 });
-$("del").onclick=()=>{if(editing&&confirm("¿Borrar este pendiente?")){items=items.filter(x=>x!==editing);save();render();$("dlg").close()}};
+$("del").onclick=()=>{if(editing&&confirm("¿Borrar este pendiente?")){quitar([editing]);render();$("dlg").close()}};
 
+/* ---------- Menú ---------- */
 $("mbtn").onclick=()=>$("menu").showModal();
 $("exp").onclick=()=>{const b=new Blob([JSON.stringify(items,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="pendientes-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $("imp").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v))throw 0;
- if(confirm(`¿Agregar ${v.length} pendientes? (los que ya existan se actualizan)`)){const m=new Map(items.map(i=>[i.id,i]));v.forEach(x=>{if(x&&x.id&&x.titulo)m.set(x.id,x)});items=[...m.values()];save();render();$("menu").close()}}catch(x){alert("Ese archivo no es un respaldo válido")}e.target.value=""};
+ if(confirm(`¿Agregar ${v.length} pendientes? (los que ya existan se actualizan)`)){const m=new Map(items.map(i=>[i.id,i]));const ok=v.filter(x=>x&&x.id&&x.titulo);ok.forEach(x=>m.set(x.id,x));items=[...m.values()];guardarVarios(ok);render();$("menu").close()}}catch(x){alert("Ese archivo no es un respaldo válido")}e.target.value=""};
 function resumen(){
  const g=i=>(i.grupo?i.grupo+": ":"")+i.titulo+(i.paso?" — "+i.paso:"");
  const by=k=>items.filter(i=>i.estado===k);
@@ -194,14 +261,11 @@ $("pst").onclick=()=>{$("menu").close();$("ptx").value="";$("pdlg").showModal()}
 $("pcancel").onclick=()=>$("pdlg").close();
 $("pfrm").addEventListener("submit",e=>{
  let v;try{const t=$("ptx").value.trim();v=JSON.parse(t.slice(t.indexOf("["),t.lastIndexOf("]")+1));if(!Array.isArray(v))throw 0}catch(x){e.preventDefault();alert("No reconocí el texto. Copia completo lo que te dio Claude.");return}
- const now=Date.now();let n=0;
- v.forEach(x=>{if(!x||!x.titulo)return;const est=NAME[x.estado]?x.estado:"pendiente";
-  items.unshift({id:uid(),titulo:String(x.titulo),grupo:String(x.grupo||""),nota:String(x.nota||""),paso:String(x.paso||""),estado:est,creado:now,actualizado:now,historial:[{estado:est,at:now}]});n++});
- save();tab="pendiente";history.replaceState(null,"","#"+tab);render();alert(`Agregué ${n} pendientes`);
+ const nv=v.filter(x=>x&&x.titulo).map(x=>nuevo(x,x.estado));
+ items.unshift(...nv);guardarVarios(nv);tab="pendiente";history.replaceState(null,"","#"+tab);render();alert(`Agregué ${nv.length} pendientes`);
 });
-$("clr").onclick=()=>{const n=items.filter(i=>i.estado==="hecho").length;if(n&&confirm(`¿Borrar ${n} completados?`)){items=items.filter(i=>i.estado!=="hecho");save();render()}};
+$("clr").onclick=()=>{const l=items.filter(i=>i.estado==="hecho").map(i=>i.id);if(l.length&&confirm(`¿Borrar ${l.length} completados?`)){quitar(l);render()}};
 
-load();
 function aviso(t){const d=document.createElement("div");d.textContent=t;d.setAttribute("role","status");d.style.cssText="position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:9;background:#13242e;color:#fff;padding:14px 16px;border-radius:12px;font-weight:700;box-shadow:0 6px 18px #0006";document.body.appendChild(d);setTimeout(()=>d.remove(),6000)}
 async function cargarDeLink(){const m=location.hash.match(/^#(cargar|c)=(.+)$/);if(!m)return;history.replaceState(null,"","#pendiente");tab="pendiente";
  try{const bin=atob(m[2].replace(/-/g,"+").replace(/_/g,"/"));let bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
@@ -209,10 +273,140 @@ async function cargarDeLink(){const m=location.hash.match(/^#(cargar|c)=(.+)$/);
   const v=JSON.parse(new TextDecoder().decode(bytes));
   const ya=new Set(items.map(i=>(i.grupo||"")+"|"+i.titulo));const nuevos=v.filter(x=>x&&x.titulo&&!ya.has((x.grupo||"")+"|"+x.titulo));
   if(!nuevos.length){aviso("Estos pendientes ya estaban cargados.");return}
-  const now=Date.now();nuevos.reverse().forEach(x=>items.unshift({id:uid(),titulo:String(x.titulo),grupo:String(x.grupo||""),nota:String(x.nota||""),paso:String(x.paso||""),estado:"pendiente",creado:now,actualizado:now,historial:[{estado:"pendiente",at:now}]}));
-  save();render();aviso(`Listo: cargué ${nuevos.length} pendientes.`)}catch(e){aviso("El link de carga llegó incompleto. Pídele a Claude uno nuevo.")}}
+  const nv=nuevos.map(x=>nuevo(x,"pendiente"));items.unshift(...nv);guardarVarios(nv);render();aviso(`Listo: cargué ${nv.length} pendientes.`)}catch(e){aviso("El link de carga llegó incompleto. Pídele a Claude uno nuevo.")}}
+
+/* ---------- Nube en vivo ---------- */
+let nubeConf=false,yaDecidido=false;
+function pintarEstado(subiendo){
+ const e=$("estado"),t=e.querySelector("span");
+ e.className=nube?(subiendo?"sube":"vivo"):"";
+ t.textContent=nube?(subiendo?"Guardando…":"En vivo"):"En este teléfono";
+ $("mnota").textContent=nube?`En vivo con la nube (${nube.correo}). Lo que cambies aquí se ve al instante en tus otros dispositivos.`:"Tus pendientes se guardan en este teléfono. Exporta un respaldo de vez en cuando, o activa la nube en ⚙️.";
+}
+document.addEventListener("nube:estado",e=>{
+ nubeConf=e.detail.configurada;nube=e.detail.usuario||null;yaDecidido=false;pintarEstado();pintarAjustes();
+});
+document.addEventListener("nube:datos",async e=>{
+ const {items:remotos,desdeServidor,pendienteDeSubir}=e.detail;
+ const marca=KMIG+nube.uid;
+ if(!localStorage.getItem(marca)){
+  // primera vez en este dispositivo: esperar la respuesta real del servidor antes de decidir
+  if(!desdeServidor||yaDecidido)return;yaDecidido=true;
+  const locales=items.slice();
+  localStorage.setItem(K+"-respaldo-local",JSON.stringify(locales));
+  if(!remotos.length&&locales.length&&confirm(`Tu nube está vacía. ¿Subo los ${locales.length} pendientes que tienes en este teléfono?`)){
+   localStorage.setItem(marca,"1");await Nube.guardarVarios(locales).catch(falloNube);return;
+  }
+  localStorage.setItem(marca,"1");
+ }
+ items=remotos;saveLocal();pintarEstado(pendienteDeSubir);render();
+ if($("dlg").open&&editing&&!items.some(x=>x.id===editing)){$("dlg").close();aviso("Ese pendiente se borró desde otro dispositivo.")}
+});
+document.addEventListener("nube:error",e=>aviso("Nube: "+e.detail.mensaje));
+document.addEventListener("nube:ajustes",e=>{const k=e.detail.geminiKey,m=e.detail.geminiModelo;if(k)localStorage.setItem(KG,k);if(m)localStorage.setItem(KM,m)});
+
+/* ---------- Ajustes ---------- */
+function pintarAjustes(){
+ $("nube-off").hidden=nubeConf;$("nube-in").hidden=!nubeConf||!!nube;$("nube-out").hidden=!nube;
+ $("nube-in").style.display=$("nube-in").hidden?"none":"grid";$("nube-out").style.display=$("nube-out").hidden?"none":"grid";
+ $("n-quien").textContent=nube?.correo||"";$("g-nube").hidden=!nube;
+}
+$("ajb").onclick=()=>{$("menu").close();$("g-k").value=localStorage.getItem(KG)||"";$("g-m").value=localStorage.getItem(KM)||"";pintarAjustes();$("aj").showModal()};
+$("aj-c").onclick=()=>$("aj").close();
+$("aj-g").onclick=()=>{
+ const k=$("g-k").value.trim(),m=$("g-m").value.trim();
+ k?localStorage.setItem(KG,k):localStorage.removeItem(KG);m?localStorage.setItem(KM,m):localStorage.removeItem(KM);
+ if(nube)Nube.guardarAjustes({geminiKey:k,geminiModelo:m}).catch(falloNube);
+ $("aj").close();aviso("Ajustes guardados");
+};
+const errAuth=e=>({"auth/invalid-credential":"Correo o contraseña incorrectos.","auth/wrong-password":"Contraseña incorrecta.","auth/user-not-found":"No hay cuenta con ese correo.","auth/email-already-in-use":"Ya existe una cuenta con ese correo: usa Entrar.","auth/weak-password":"La contraseña debe tener al menos 6 caracteres.","auth/invalid-email":"Ese correo no es válido.","auth/network-request-failed":"Sin conexión a internet."}[e.code]||e.message);
+async function auth(fn){const c=$("n-c").value.trim(),p=$("n-p").value;if(!c||!p){alert("Escribe correo y contraseña");return}
+ $("aj").classList.add("cargando");try{await fn(c,p);$("aj").close();aviso("Conectado: tus pendientes ya están en vivo")}catch(e){alert(errAuth(e))}finally{$("aj").classList.remove("cargando")}}
+$("n-entrar").onclick=()=>auth(Nube.entrar);
+$("n-crear").onclick=()=>auth(Nube.crear);
+$("n-olv").onclick=async()=>{const c=$("n-c").value.trim();if(!c){alert("Escribe tu correo arriba");return}try{await Nube.recuperar(c);alert("Te mandé un correo para cambiar la contraseña.")}catch(e){alert(errAuth(e))}};
+$("n-salir").onclick=async()=>{if(confirm("¿Cerrar sesión? En este dispositivo quedará la última copia.")){await Nube.salir();$("aj").close()}};
+
+/* ---------- Audio → Gemini ---------- */
+let audio=null,grab=null,trozos=[],prop=null;
+const MIME={opus:"audio/ogg",ogg:"audio/ogg",oga:"audio/ogg",m4a:"audio/mp4",mp4:"audio/mp4",mp3:"audio/mp3",wav:"audio/wav",aac:"audio/aac",flac:"audio/flac",webm:"audio/webm",amr:"audio/amr"};
+function mimeDe(b,nombre){let t=(b.type||"").split(";")[0];const ext=(nombre||"").split(".").pop().toLowerCase();
+ if(!t||t==="application/octet-stream"||t==="audio/opus")t=MIME[ext]||"audio/ogg";if(t==="audio/x-m4a"||t==="audio/m4a")t="audio/mp4";if(t==="audio/mpeg")t="audio/mp3";return t}
+function pintarAudio(){$("au-sel").textContent=audio?`🎧 ${audio.nombre} · ${(audio.blob.size/1024).toFixed(0)} KB`:""}
+function abrirAudio(){audio=null;prop=null;$("au-t").value="";pintarAudio();$("au-in").hidden=false;$("au-out").hidden=true;$("au").showModal()}
+$("mic").onclick=()=>{if(!localStorage.getItem(KG)){alert("Primero pega tu clave de Gemini en ⋯ → ⚙️ Nube en vivo y Gemini.");$("ajb").click();return}abrirAudio()};
+$("au-c").onclick=()=>{pararGrab();$("au").close()};
+$("au-back").onclick=abrirAudio;
+$("au-file").onclick=()=>$("au-f").click();
+$("au-f").onchange=e=>{const f=e.target.files[0];if(f){audio={blob:f,nombre:f.name,mime:mimeDe(f,f.name)};pintarAudio()}e.target.value=""};
+function pararGrab(){if(grab&&grab.state!=="inactive")grab.stop()}
+$("au-rec").onclick=async()=>{
+ if(grab&&grab.state==="recording"){pararGrab();return}
+ try{const st=await navigator.mediaDevices.getUserMedia({audio:true});trozos=[];grab=new MediaRecorder(st);
+  grab.ondataavailable=e=>e.data.size&&trozos.push(e.data);
+  grab.onstop=()=>{st.getTracks().forEach(t=>t.stop());const b=new Blob(trozos,{type:grab.mimeType});audio={blob:b,nombre:"grabación",mime:mimeDe(b)};pintarAudio();$("au-rec").textContent="⏺ Grabar de nuevo";$("au-rec").classList.remove("rec")};
+  grab.start();$("au-rec").textContent="⏹ Detener";$("au-rec").classList.add("rec");$("au-sel").textContent="Grabando…";
+ }catch(e){alert("No pude usar el micrófono: "+e.message)}
+};
+const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=no;r.readAsDataURL(b)});
+const ESQ={type:"OBJECT",properties:{
+ transcripcion:{type:"STRING"},
+ nuevos:{type:"ARRAY",items:{type:"OBJECT",properties:{titulo:{type:"STRING"},grupo:{type:"STRING"},nota:{type:"STRING"},paso:{type:"STRING"},estado:{type:"STRING",enum:S.map(x=>x[0])}},required:["titulo","grupo","estado"]}},
+ cambios:{type:"ARRAY",items:{type:"OBJECT",properties:{id:{type:"STRING"},estado:{type:"STRING",enum:S.map(x=>x[0])},paso:{type:"STRING"},nota_agregar:{type:"STRING"},motivo:{type:"STRING"}},required:["id","motivo"]}}
+},required:["transcripcion","nuevos","cambios"]};
+function instrucciones(hayAudio){
+ const abiertos=items.filter(i=>i.estado!=="hecho").map(i=>({id:i.id,grupo:i.grupo,titulo:i.titulo,estado:i.estado,paso:i.paso}));
+ return `Eres el asistente de pendientes de Omar (MAW Soluciones). Lleva sus cobros, facturas, bajas y trámites por cliente.
+${hayAudio?"1. Transcribe el audio completo en español, tal cual lo dice (solo corrige muletillas y repeticiones obvias).":"1. En «transcripcion» copia el texto tal cual."}
+2. Saca los pendientes NUEVOS que se mencionan: «titulo» corto y accionable que empiece con verbo (ej. «Enviar factura de noviembre»), «grupo» = cliente o tema (reutiliza exactamente uno de estos si aplica: ${JSON.stringify(grupos())}), «nota» con montos, fechas, nombres y detalles útiles, «paso» = en qué va si lo dice, «estado» = pendiente / proceso (ya lo está haciendo) / confirmar (lo hizo y espera respuesta o pago) / hecho.
+3. Si habla de algo que YA está en su lista (abajo), NO lo dupliques: ponlo en «cambios» con su id, el nuevo estado si cambió, el «paso» actualizado y/o «nota_agregar», y en «motivo» explica en una frase qué dijo.
+Fechas relativas: hoy es ${new Date().toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}; escríbelas como fecha.
+Pendientes abiertos que ya tiene:
+${JSON.stringify(abiertos)}`;
+}
+$("au-go").onclick=async()=>{
+ const texto=$("au-t").value.trim();if(!audio&&!texto){alert("Graba o elige un audio, o escribe un texto.");return}
+ if(audio&&audio.blob.size>18e6){alert("El audio es muy grande (máx. ~18 MB).");return}
+ const key=localStorage.getItem(KG),modelo=localStorage.getItem(KM)||"gemini-flash-latest";
+ const btn=$("au-go");btn.textContent="Gemini está escuchando…";$("au").classList.add("cargando");
+ try{
+  const parts=[{text:instrucciones(!!audio)}];
+  if(audio)parts.push({inline_data:{mime_type:audio.mime,data:await b64(audio.blob)}});
+  if(texto)parts.push({text:"Texto de Omar:\n"+texto});
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
+   body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:0.2,responseMimeType:"application/json",responseSchema:ESQ}})});
+  const j=await r.json();
+  if(!r.ok)throw new Error(j.error?.message||("Error "+r.status));
+  const t=j.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
+  if(!t)throw new Error("Gemini no devolvió respuesta ("+(j.candidates?.[0]?.finishReason||j.promptFeedback?.blockReason||"vacía")+")");
+  prop=JSON.parse(t);prop.cambios=(prop.cambios||[]).filter(c=>items.some(i=>i.id===c.id));
+  mostrarPropuesta();
+ }catch(e){alert("Gemini: "+e.message)}
+ finally{btn.textContent="Procesar con Gemini";$("au").classList.remove("cargando")}
+};
+function mostrarPropuesta(){
+ $("au-tr").value=prop.transcripcion||"";
+ $("au-n").innerHTML=prop.nuevos.length?prop.nuevos.map((n,k)=>`<div class="prop"><input type="checkbox" checked data-n="${k}" aria-label="Agregar"><div style="display:grid;gap:4px"><input type="text" value="${esc(n.titulo)}" data-nt="${k}" aria-label="Título"><input type="text" value="${esc(n.grupo)}" data-ng="${k}" list="grupos" aria-label="Cliente / grupo"></div><div class="det">${esc(NAME[n.estado]||"Pendiente")}${n.paso?" · "+esc(n.paso):""}${n.nota?"<br>"+esc(n.nota):""}</div></div>`).join(""):`<p class="nota">Ninguno.</p>`;
+ $("au-x").innerHTML=prop.cambios.length?prop.cambios.map((c,k)=>{const it=items.find(i=>i.id===c.id);return `<div class="prop"><input type="checkbox" checked data-x="${k}" aria-label="Aplicar"><div><b>${esc(it.titulo)}</b></div><div class="det">${esc(c.motivo)}${c.estado&&c.estado!==it.estado?`<br>${esc(NAME[it.estado])} → <b>${esc(NAME[c.estado])}</b>`:""}${c.paso?"<br>Paso: "+esc(c.paso):""}${c.nota_agregar?"<br>Nota: "+esc(c.nota_agregar):""}</div></div>`}).join(""):`<p class="nota">Ninguno.</p>`;
+ $("au-in").hidden=true;$("au-out").hidden=false;
+}
+$("au-ok").onclick=()=>{
+ const cambiados=[];
+ prop.nuevos.forEach((n,k)=>{if(!document.querySelector(`[data-n="${k}"]`).checked)return;
+  const t=document.querySelector(`[data-nt="${k}"]`).value.trim();if(!t)return;
+  const it=nuevo({...n,titulo:t,grupo:document.querySelector(`[data-ng="${k}"]`).value.trim()},n.estado);items.unshift(it);cambiados.push(it)});
+ prop.cambios.forEach((c,k)=>{if(!document.querySelector(`[data-x="${k}"]`).checked)return;
+  const it=items.find(i=>i.id===c.id);if(!it)return;
+  if(c.estado&&NAME[c.estado])setState(it,c.estado);if(c.paso)it.paso=c.paso;
+  if(c.nota_agregar)it.nota=(it.nota?it.nota+"\n":"")+c.nota_agregar;it.actualizado=Date.now();cambiados.push(it)});
+ guardarVarios(cambiados);render();$("au").close();aviso(cambiados.length?`Listo: ${cambiados.length} pendientes agregados o actualizados.`:"No se aplicó nada.");
+};
+
+load();
 render();cargarDeLink();addEventListener("hashchange",cargarDeLink);
+if(window.Nube)document.dispatchEvent(new CustomEvent("nube:estado",{detail:{configurada:Nube.configurada,usuario:Nube.usuario}}));
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
+<script type="module" src="nube.js"></script>
 </body>
 </html>
