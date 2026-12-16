@@ -76,6 +76,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .prop .det{grid-column:2;font-size:13px;color:var(--mut)}
 .rec{background:#c0392b!important;border-color:#c0392b!important;color:#fff!important}
 .cargando{opacity:.6;pointer-events:none}
+.cargando #au-c{pointer-events:auto}
 @media(min-width:900px){
  nav.tabs{display:none}
  .board{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start;max-width:1400px;margin:0 auto}
@@ -363,14 +364,14 @@ $("n-olv").onclick=async()=>{const c=$("n-c").value.trim();if(!c){alert("Escribe
 $("n-salir").onclick=async()=>{if(confirm("¿Cerrar sesión? En este dispositivo quedará la última copia.")){await Nube.salir();$("aj").close()}};
 
 /* ---------- Audio → Gemini ---------- */
-let audio=null,grab=null,trozos=[],prop=null;
+let audio=null,grab=null,trozos=[],prop=null,ctlGemini=null;
 const MIME={opus:"audio/ogg",ogg:"audio/ogg",oga:"audio/ogg",m4a:"audio/mp4",mp4:"audio/mp4",mp3:"audio/mp3",wav:"audio/wav",aac:"audio/aac",flac:"audio/flac",webm:"audio/webm",amr:"audio/amr"};
 function mimeDe(b,nombre){let t=(b.type||"").split(";")[0];const ext=(nombre||"").split(".").pop().toLowerCase();
  if(!t||t==="application/octet-stream"||t==="audio/opus")t=MIME[ext]||"audio/ogg";if(t==="audio/x-m4a"||t==="audio/m4a")t="audio/mp4";if(t==="audio/mpeg")t="audio/mp3";return t}
 function pintarAudio(){$("au-sel").textContent=audio?`🎧 ${audio.nombre} · ${(audio.blob.size/1024).toFixed(0)} KB`:""}
 function abrirAudio(){audio=null;prop=null;$("au-t").value="";pintarAudio();$("au-in").hidden=false;$("au-out").hidden=true;$("au").showModal()}
 $("mic").onclick=()=>{if(!localStorage.getItem(KG)){alert("Primero pega tu clave de Gemini en ⋯ → ⚙️ Nube en vivo y Gemini.");$("ajb").click();return}abrirAudio()};
-$("au-c").onclick=()=>{pararGrab();$("au").close()};
+$("au-c").onclick=()=>{ctlGemini?.abort("cancelado");pararGrab();$("au").close()};
 $("au-back").onclick=abrirAudio;
 $("au-file").onclick=()=>$("au-f").click();
 $("au-f").onchange=e=>{const f=e.target.files[0];if(f){audio={blob:f,nombre:f.name,mime:mimeDe(f,f.name)};pintarAudio()}e.target.value=""};
@@ -392,7 +393,7 @@ const ESQ={type:"OBJECT",properties:{
 function instrucciones(hayAudio){
  const abiertos=items.filter(i=>i.estado!=="hecho").map(i=>({id:i.id,grupo:i.grupo,titulo:i.titulo,estado:i.estado,paso:i.paso}));
  return `Eres el asistente de pendientes de Omar (MAW Soluciones). Lleva sus cobros, facturas, bajas y trámites por cliente.
-${hayAudio?"1. Transcribe el audio completo en español, tal cual lo dice (solo corrige muletillas y repeticiones obvias).":"1. En «transcripcion» copia el texto tal cual."}
+${hayAudio?"1. Transcribe el audio completo en español, tal cual lo dice (solo corrige muletillas y repeticiones obvias).":"1. Deja «transcripcion» vacía (\"\"): el texto ya lo tiene Omar, no lo copies."}
 2. Saca los pendientes NUEVOS que se mencionan: «titulo» corto y accionable que empiece con verbo (ej. «Enviar factura de noviembre»), «grupo» = cliente o tema (reutiliza exactamente uno de estos si aplica: ${JSON.stringify(grupos())}), «nota» con montos, fechas, nombres y detalles útiles, «paso» = en qué va si lo dice, «estado» = pendiente / proceso (ya lo está haciendo) / confirmar (lo hizo y espera respuesta o pago) / hecho.
 3. Si habla de algo que YA está en su lista (abajo), NO lo dupliques: ponlo en «cambios» con su id, el nuevo estado si cambió, el «paso» actualizado y/o «nota_agregar», y en «motivo» explica en una frase qué dijo.
 Fechas relativas: hoy es ${new Date().toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}; escríbelas como fecha.
@@ -403,21 +404,24 @@ $("au-go").onclick=async()=>{
  const texto=$("au-t").value.trim();if(!audio&&!texto){alert("Graba o elige un audio, o escribe un texto.");return}
  if(audio&&audio.blob.size>18e6){alert("El audio es muy grande (máx. ~18 MB).");return}
  const key=localStorage.getItem(KG),modelo=localStorage.getItem(KM)||"gemini-flash-latest";
- const btn=$("au-go");btn.textContent="Gemini está escuchando…";$("au").classList.add("cargando");
+ const btn=$("au-go"),ini=Date.now(),verbo=audio?"escuchando":"leyendo";
+ const ctl=ctlGemini=new AbortController(),tope=setTimeout(()=>ctl.abort(),180000);
+ const reloj=setInterval(()=>{btn.textContent=`Gemini está ${verbo}… ${Math.round((Date.now()-ini)/1000)} s`},1000);
+ btn.textContent=`Gemini está ${verbo}…`;$("au").classList.add("cargando");
  try{
   const parts=[{text:instrucciones(!!audio)}];
   if(audio)parts.push({inline_data:{mime_type:audio.mime,data:await b64(audio.blob)}});
   if(texto)parts.push({text:"Texto de Omar:\n"+texto});
-  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},
    body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:0.2,responseMimeType:"application/json",responseSchema:ESQ}})});
   const j=await r.json();
   if(!r.ok)throw new Error(j.error?.message||("Error "+r.status));
   const t=j.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
   if(!t)throw new Error("Gemini no devolvió respuesta ("+(j.candidates?.[0]?.finishReason||j.promptFeedback?.blockReason||"vacía")+")");
-  prop=JSON.parse(t);prop.cambios=(prop.cambios||[]).filter(c=>items.some(i=>i.id===c.id));
+  prop=JSON.parse(t);if(!audio)prop.transcripcion=texto;prop.cambios=(prop.cambios||[]).filter(c=>items.some(i=>i.id===c.id));
   mostrarPropuesta();
- }catch(e){alert("Gemini: "+e.message)}
- finally{btn.textContent="Procesar con Gemini";$("au").classList.remove("cargando")}
+ }catch(e){if(ctl.signal.reason==="cancelado")return;alert(e.name==="AbortError"||e==="cancelado"?"Gemini tardó más de 3 minutos y lo detuve. Revisa tu conexión e inténtalo de nuevo; si el texto es muy largo, pégalo en dos partes.":"Gemini: "+e.message)}
+ finally{ctlGemini=null;clearTimeout(tope);clearInterval(reloj);btn.textContent="Procesar con Gemini";$("au").classList.remove("cargando")}
 };
 function mostrarPropuesta(){
  $("au-tr").value=prop.transcripcion||"";

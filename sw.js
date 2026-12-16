@@ -1,4 +1,4 @@
-const C="pendientes-v5";
+const C="pendientes-v6";
 const F=["./","index.html","nube.js","config.js","ver.html","manifest.webmanifest","icon-192.png","icon-512.png","semilla.js"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(f=>c.add(f).catch(()=>{})))));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
