@@ -109,7 +109,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <h3>Opciones</h3>
 <div class="row"><button type="button" id="ajb" style="flex:1">⚙️ Nube en vivo y Gemini</button></div>
 <div class="row"><button type="button" id="exp">Exportar respaldo (.json)</button></div>
-<div class="row"><button type="button" id="shr" style="background:#25d366;border-color:#25d366;color:#fff;flex:1">Compartir avance por WhatsApp</button></div>
+<div class="row"><button type="button" id="shr" style="background:#25d366;border-color:#25d366;color:#fff;flex:1">Compartir link del avance por WhatsApp</button></div>
 <div class="row"><button type="button" id="pst">Pegar pendientes de Claude</button></div>
 <div class="row"><button type="button" id="imp">Importar respaldo (.json)</button></div>
 <div class="row"><button type="button" id="clr">Borrar todos los completados</button></div>
@@ -258,14 +258,13 @@ $("exp").onclick=()=>{const b=new Blob([JSON.stringify(items,null,1)],{type:"app
 $("imp").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v))throw 0;
  if(confirm(`¿Agregar ${v.length} pendientes? (los que ya existan se actualizan)`)){const m=new Map(items.map(i=>[i.id,i]));const ok=v.filter(x=>x&&x.id&&x.titulo);ok.forEach(x=>m.set(x.id,x));items=[...m.values()];guardarVarios(ok);render();$("menu").close()}}catch(x){alert("Ese archivo no es un respaldo válido")}e.target.value=""};
-function resumen(){
- const g=i=>(i.grupo?i.grupo+": ":"")+i.titulo+(i.paso?" — "+i.paso:"");
- const by=k=>items.filter(i=>i.estado===k);
- const sec=(ico,k)=>{const l=by(k);return l.length?`${ico} *${NAME[k]} (${l.length})*\n`+l.map(i=>"• "+g(i)).join("\n"):""};
- const hoy=new Date().toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long"});
- return [`*Avance de pendientes* · ${hoy}`,`${by("hecho").length} de ${items.length} completados`,sec("✅","hecho"),sec("🟠","confirmar"),sec("🔵","proceso"),sec("⏳","pendiente")].filter(Boolean).join("\n\n");
-}
-$("shr").onclick=()=>{const t=resumen();try{navigator.clipboard.writeText(t)}catch(e){}location.href="https://wa.me/?text="+encodeURIComponent(t)};
+// Manda solo el link de solo lectura (en vivo, sin notas); si aún no existe, lo crea.
+const textoCm=u=>"Aquí puedes ver en vivo el avance de mis pendientes:\n"+u;
+$("shr").onclick=async()=>{
+ if(!nube){alert("Para compartir un link, primero entra con tu correo en ⋯ → ⚙️ Nube en vivo.");return}
+ if(!tokenCm&&!await activarCm())return;
+ location.href="https://wa.me/?text="+encodeURIComponent(textoCm(urlCm(tokenCm)));
+};
 $("pst").onclick=()=>{$("menu").close();$("ptx").value="";$("pdlg").showModal()};
 $("pcancel").onclick=()=>$("pdlg").close();
 $("pfrm").addEventListener("submit",e=>{
@@ -330,15 +329,15 @@ function pintarCm(){const on=!!(nube&&tokenCm);$("cm-off").hidden=on;$("cm-on").
 async function activarCm(){
  const viejo=tokenCm,t=nuevoToken();$("aj").classList.add("cargando");
  try{await Nube.publicarCompartido(t,publicoCm());await Nube.guardarAjustes({compartir:t});if(viejo)await Nube.borrarCompartido(viejo).catch(()=>{});
-  tokenCm=t;ultimoCm=null;pintarCm();aviso(viejo?"Listo: link nuevo. El anterior ya no funciona.":"Listo: copia el link y compártelo")}
- catch(e){alert("No se pudo crear el link: "+(e.message||e))}finally{$("aj").classList.remove("cargando")}
+  tokenCm=t;ultimoCm=null;pintarCm();aviso(viejo?"Listo: link nuevo. El anterior ya no funciona.":"Listo: link creado");return true}
+ catch(e){alert("No se pudo crear el link: "+(e.message||e));return false}finally{$("aj").classList.remove("cargando")}
 }
 $("cm-crear").onclick=activarCm;
 $("cm-nuevo").onclick=()=>{if(confirm("¿Cambiar el link? Quien tenga el actual ya no podrá verlo."))activarCm()};
 $("cm-quitar").onclick=async()=>{if(!confirm("¿Desactivar el link? Nadie podrá ver tu tablero con él."))return;
  try{await Nube.borrarCompartido(tokenCm);await Nube.guardarAjustes({compartir:null});tokenCm=null;pintarCm();aviso("Link desactivado")}catch(e){alert("No se pudo desactivar: "+(e.message||e))}};
 $("cm-copiar").onclick=async()=>{try{await navigator.clipboard.writeText($("cm-url").value);aviso("Link copiado")}catch(e){$("cm-url").select();alert("Copia el link seleccionado")}};
-$("cm-wa").onclick=()=>{location.href="https://wa.me/?text="+encodeURIComponent("Aquí puedes ver en vivo el avance de mis pendientes:\n"+$("cm-url").value)};
+$("cm-wa").onclick=()=>{location.href="https://wa.me/?text="+encodeURIComponent(textoCm($("cm-url").value))};
 $("cm-abrir").onclick=()=>open($("cm-url").value,"_blank");
 
 /* ---------- Ajustes ---------- */
