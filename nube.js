@@ -2,7 +2,14 @@
 // Para activarla, pega abajo la configuración de tu proyecto de Firebase
 // (Consola de Firebase → Configuración del proyecto → Tus apps → Web).
 // Esta configuración no es secreta: los datos los protegen las reglas de Firestore.
-const CONFIG = null;
+const CONFIG = {
+  apiKey: "AIzaSyA6ftnlTCH9wQiLGgdo7fo9U_9dtHzXqWc",
+  authDomain: "pendientes-9077c.firebaseapp.com",
+  projectId: "pendientes-9077c",
+  storageBucket: "pendientes-9077c.firebasestorage.app",
+  messagingSenderId: "448809223462",
+  appId: "1:448809223462:web:8bdcd637ad53ba5b7d6de7",
+};
 
 const V = "13.5.1";
 const avisar = (tipo, detail) => document.dispatchEvent(new CustomEvent("nube:" + tipo, { detail }));
