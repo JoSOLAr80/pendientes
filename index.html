@@ -131,6 +131,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <div id="nube-out" hidden style="display:grid;gap:8px">
  <p class="nota">Conectado como <b id="n-quien"></b>. Los cambios se guardan en la nube al instante.</p>
  <div class="row"><button type="button" id="n-salir">Cerrar sesión</button></div>
+ <h3 style="margin-top:8px">Compartir estatus</h3>
+ <p class="nota">Un link de solo lectura con todo el tablero, en vivo. Se ve sin iniciar sesión y <b>no muestra las notas</b>, solo título, cliente, estado y siguiente paso.</p>
+ <div id="cm-off"><button type="button" id="cm-crear" style="width:100%">🔗 Crear link para compartir</button></div>
+ <div id="cm-on" hidden style="display:grid;gap:8px">
+  <input id="cm-url" readonly aria-label="Link para compartir" onclick="this.select()">
+  <div class="row"><button type="button" id="cm-copiar" style="flex:1">Copiar</button><button type="button" id="cm-wa" style="flex:1">WhatsApp</button><button type="button" id="cm-abrir" style="flex:1">Ver</button></div>
+  <div class="row"><button type="button" id="cm-nuevo" style="flex:1">Cambiar link</button><button type="button" id="cm-quitar" style="flex:1">Desactivar</button></div>
+  <p class="nota">«Cambiar link» deja sin acceso a quien tenga el anterior.</p>
+ </div>
 </div>
 <h3 style="margin-top:8px">Gemini (audios)</h3>
 <label>Clave de API de Gemini<input id="g-k" type="password" autocomplete="off" placeholder="AIza…"></label>
@@ -284,7 +293,7 @@ function pintarEstado(subiendo){
  $("mnota").textContent=nube?`En vivo con la nube (${nube.correo}). Lo que cambies aquí se ve al instante en tus otros dispositivos.`:"Tus pendientes se guardan en este teléfono. Exporta un respaldo de vez en cuando, o activa la nube en ⚙️.";
 }
 document.addEventListener("nube:estado",e=>{
- nubeConf=e.detail.configurada;nube=e.detail.usuario||null;yaDecidido=false;pintarEstado();pintarAjustes();
+ nubeConf=e.detail.configurada;nube=e.detail.usuario||null;yaDecidido=false;if(!nube){tokenCm=null;ultimoCm=null}pintarEstado();pintarAjustes();
 });
 document.addEventListener("nube:datos",async e=>{
  const {items:remotos,desdeServidor,pendienteDeSubir}=e.detail;
@@ -300,16 +309,43 @@ document.addEventListener("nube:datos",async e=>{
   localStorage.setItem(marca,"1");
  }
  items=remotos;saveLocal();pintarEstado(pendienteDeSubir);render();
+ if(desdeServidor||pendienteDeSubir)publicarCm();
  if($("dlg").open&&editing&&!items.some(x=>x.id===editing)){$("dlg").close();aviso("Ese pendiente se borró desde otro dispositivo.")}
 });
 document.addEventListener("nube:error",e=>aviso("Nube: "+e.detail.mensaje));
-document.addEventListener("nube:ajustes",e=>{const k=e.detail.geminiKey,m=e.detail.geminiModelo;if(k)localStorage.setItem(KG,k);if(m)localStorage.setItem(KM,m)});
+document.addEventListener("nube:ajustes",e=>{const k=e.detail.geminiKey,m=e.detail.geminiModelo;if(k)localStorage.setItem(KG,k);if(m)localStorage.setItem(KM,m);
+ const t=e.detail.compartir||null;if(t!==tokenCm){tokenCm=t;ultimoCm=null;publicarCm(true)}pintarCm()});
+
+/* ---------- Link de solo lectura (todo el tablero, sin notas) ---------- */
+let tokenCm=null,ultimoCm=null,esperaCm=null;
+const urlCm=t=>new URL("ver.html",document.querySelector('link[rel=manifest]').href).href+"#"+t;
+const nuevoToken=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g,"-").replace(/\//g,"_");
+function publicoCm(){return items.filter(i=>NAME[i.estado]).map(i=>({titulo:i.titulo||"",grupo:i.grupo||"",paso:i.paso||"",estado:i.estado,actualizado:i.actualizado||i.creado||0})).sort((a,b)=>b.actualizado-a.actualizado)}
+function publicarCm(ya){
+ clearTimeout(esperaCm);if(!nube||!tokenCm)return;
+ const ir=()=>{const l=publicoCm(),k=tokenCm+JSON.stringify(l);if(k===ultimoCm)return;ultimoCm=k;Nube.publicarCompartido(tokenCm,l).catch(e=>{ultimoCm=null;falloNube(e)})};
+ ya?ir():esperaCm=setTimeout(ir,1500);
+}
+function pintarCm(){const on=!!(nube&&tokenCm);$("cm-off").hidden=on;$("cm-on").hidden=!on;$("cm-on").style.display=on?"grid":"none";if(on)$("cm-url").value=urlCm(tokenCm)}
+async function activarCm(){
+ const viejo=tokenCm,t=nuevoToken();$("aj").classList.add("cargando");
+ try{await Nube.publicarCompartido(t,publicoCm());await Nube.guardarAjustes({compartir:t});if(viejo)await Nube.borrarCompartido(viejo).catch(()=>{});
+  tokenCm=t;ultimoCm=null;pintarCm();aviso(viejo?"Listo: link nuevo. El anterior ya no funciona.":"Listo: copia el link y compártelo")}
+ catch(e){alert("No se pudo crear el link: "+(e.message||e))}finally{$("aj").classList.remove("cargando")}
+}
+$("cm-crear").onclick=activarCm;
+$("cm-nuevo").onclick=()=>{if(confirm("¿Cambiar el link? Quien tenga el actual ya no podrá verlo."))activarCm()};
+$("cm-quitar").onclick=async()=>{if(!confirm("¿Desactivar el link? Nadie podrá ver tu tablero con él."))return;
+ try{await Nube.borrarCompartido(tokenCm);await Nube.guardarAjustes({compartir:null});tokenCm=null;pintarCm();aviso("Link desactivado")}catch(e){alert("No se pudo desactivar: "+(e.message||e))}};
+$("cm-copiar").onclick=async()=>{try{await navigator.clipboard.writeText($("cm-url").value);aviso("Link copiado")}catch(e){$("cm-url").select();alert("Copia el link seleccionado")}};
+$("cm-wa").onclick=()=>{location.href="https://wa.me/?text="+encodeURIComponent("Aquí puedes ver en vivo el avance de mis pendientes:\n"+$("cm-url").value)};
+$("cm-abrir").onclick=()=>open($("cm-url").value,"_blank");
 
 /* ---------- Ajustes ---------- */
 function pintarAjustes(){
  $("nube-off").hidden=nubeConf;$("nube-in").hidden=!nubeConf||!!nube;$("nube-out").hidden=!nube;
  $("nube-in").style.display=$("nube-in").hidden?"none":"grid";$("nube-out").style.display=$("nube-out").hidden?"none":"grid";
- $("n-quien").textContent=nube?.correo||"";$("g-nube").hidden=!nube;
+ $("n-quien").textContent=nube?.correo||"";$("g-nube").hidden=!nube;pintarCm();
 }
 $("ajb").onclick=()=>{$("menu").close();$("g-k").value=localStorage.getItem(KG)||"";$("g-m").value=localStorage.getItem(KM)||"";pintarAjustes();$("aj").showModal()};
 $("aj-c").onclick=()=>$("aj").close();

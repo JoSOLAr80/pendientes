@@ -1,15 +1,6 @@
 // Sincronización en vivo con Firebase (Firestore + inicio de sesión con correo).
-// Para activarla, pega abajo la configuración de tu proyecto de Firebase
-// (Consola de Firebase → Configuración del proyecto → Tus apps → Web).
-// Esta configuración no es secreta: los datos los protegen las reglas de Firestore.
-const CONFIG = {
-  apiKey: "AIzaSyA6ftnlTCH9wQiLGgdo7fo9U_9dtHzXqWc",
-  authDomain: "pendientes-9077c.firebaseapp.com",
-  projectId: "pendientes-9077c",
-  storageBucket: "pendientes-9077c.firebasestorage.app",
-  messagingSenderId: "448809223462",
-  appId: "1:448809223462:web:8bdcd637ad53ba5b7d6de7",
-};
+// La configuración del proyecto está en config.js (la usa también ver.html, el link de solo lectura).
+import { CONFIG } from "./config.js";
 
 const V = "13.5.1";
 const avisar = (tipo, detail) => document.dispatchEvent(new CustomEvent("nube:" + tipo, { detail }));
@@ -54,6 +45,9 @@ if (!CONFIG) {
       }
     },
     guardarAjustes: datos => F.setDoc(F.doc(db, "usuarios", user.uid), datos, { merge: true }),
+    // Link de solo lectura: compartidos/{token} lo puede leer cualquiera que tenga el link (sin cuenta).
+    publicarCompartido: (token, lista) => F.setDoc(F.doc(db, "compartidos", token), { uid: user.uid, actualizado: Date.now(), items: limpio(lista) }),
+    borrarCompartido: token => F.deleteDoc(F.doc(db, "compartidos", token)),
   };
 
   A.onAuthStateChanged(auth, u => {
